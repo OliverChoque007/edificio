@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Sistema de Control - Edificio 10 Pisos</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{font-family:'Segoe UI',Roboto,sans-serif;background:#f0f2f5;padding:20px;color:#1a1a2e;}
+        .container{max-width:1400px;margin:0 auto;}
+        .header{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;padding:25px 30px;border-radius:15px;margin-bottom:25px;box-shadow:0 4px 15px rgba(0,0,0,0.1);}
+        .header h1{font-size:28px;margin-bottom:5px;}
+        .header p{opacity:0.9;font-size:14px;}
+        .stats-bar{display:flex;gap:20px;margin-top:15px;flex-wrap:wrap;}
+        .stat-card{background:rgba(255,255,255,0.15);padding:8px 18px;border-radius:20px;font-size:13px;font-weight:500;}
+        .pisos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px;margin-bottom:30px;}
+        .piso-card{background:#fff;border-radius:15px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,0.08);transition:transform 0.2s;}
+        .piso-card:hover{transform:translateY(-2px);box-shadow:0 5px 20px rgba(0,0,0,0.12);}
+        .piso-header{background:#2c3e66;color:#fff;padding:15px 20px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;}
+        .piso-numero{font-size:20px;font-weight:bold;}
+        .piso-estado{padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;text-transform:uppercase;}
+        .estado-pagado{background:#2e7d32;}
+        .estado-mora{background:#c62828;animation:pulse 1s infinite;}
+        .estado-deuda{background:#ed6c02;}
+        .estado-no-alquilado{background:#757575;}
+        .estado-mantenimiento{background:#0288d1;}
+        @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.7;}}
+        .piso-body{padding:20px;display:none;}
+        .piso-body.open{display:block;}
+        .servicios-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:20px;}
+        .servicio-item{background:#f8f9fa;padding:10px;border-radius:10px;border-left:3px solid #2a5298;}
+        .servicio-label{font-size:11px;text-transform:uppercase;color:#666;margin-bottom:5px;display:flex;justify-content:space-between;}
+        .servicio-valor{font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+        .servicio-select{padding:4px 8px;border-radius:6px;border:1px solid #ddd;font-size:12px;background:#fff;}
+        .costo-input{width:70px;padding:4px 6px;border:1px solid #ddd;border-radius:6px;font-size:12px;text-align:right;}
+        .total-piso{background:#e8f0fe;padding:12px;border-radius:10px;margin-top:15px;display:flex;justify-content:space-between;font-weight:bold;font-size:16px;}
+        .acciones-piso{display:flex;gap:10px;margin-top:15px;flex-wrap:wrap;}
+        .btn{padding:8px 16px;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:500;transition:all 0.2s;}
+        .btn-primary{background:#2a5298;color:#fff;}
+        .btn-primary:hover{background:#1e3c72;}
+        .btn-success{background:#2e7d32;color:#fff;}
+        .btn-warning{background:#ed6c02;color:#fff;}
+        .btn-danger{background:#c62828;color:#fff;}
+        .btn-secondary{background:#757575;color:#fff;}
+        .btn-whatsapp{background:#25D366;color:#fff;}
+        .modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:1000;justify-content:center;align-items:center;}
+        .modal-content{background:#fff;border-radius:15px;max-width:500px;width:90%;max-height:80vh;overflow-y:auto;padding:25px;}
+        .modal-header{display:flex;justify-content:space-between;margin-bottom:20px;font-size:20px;font-weight:bold;}
+        .close-modal{cursor:pointer;font-size:24px;}
+        .form-group{margin-bottom:15px;}
+        .form-group label{display:block;margin-bottom:5px;font-weight:500;}
+        .form-group input,.form-group select{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;}
+        .fecha-info{font-size:11px;color:#888;margin-top:5px;}
+        .comprobante-link{font-size:11px;margin-top:5px;}
+        .comprobante-link a{color:#2a5298;text-decoration:none;}
+        @media (max-width:768px){.pisos-grid{grid-template-columns:1fr;}.servicios-grid{grid-template-columns:1fr;}}
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🏢 Sistema de Control - Edificio 10 Pisos</h1>
+        <p>Monitoreo de alquileres, servicios y gestión de cobros</p>
+        <div class="stats-bar" id="stats-bar"></div>
+    </div>
+    <div class="pisos-grid" id="pisos-grid"></div>
+</div>
+
+<div id="modal-inquilino" class="modal">
+    <div class="modal-content">
+        <div class="modal-header"><span>📝 Datos del Inquilino</span><span class="close-modal" onclick="cerrarModal()">&times;</span></div>
+        <div id="modal-body"></div>
+    </div>
+</div>
+
+<div id="modal-comprobante" class="modal">
+    <div class="modal-content">
+        <div class="modal-header"><span>📎 Subir Comprobante de Pago</span><span class="close-modal" onclick="cerrarModalComprobante()">&times;</span></div>
+        <div id="modal-comprobante-body"></div>
+    </div>
+</div>
+
+<script>
+    const CONFIG = {
+        SHEET_ID: '1PgCF2lu-Xz4ucY26FXXf9Ta6cTyqwOpj3B_uUQ5TLwQ',
+        SHEET_NAME: 'ControlEdificio',
+        APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbzG_8kTDCck2iwMM77JAIBvaFzB3VyKssWHj-F_lJog0aHtMmpe8_l4zZ_yq3BcKmz60Q/exec'
+    };
+
+    const COSTOS_BASE = {
+        alquiler: 1500, mantenimiento: 200, seguridad: 150, agua: 80, luz: 250, gas: 100
+    };
+
+    let datosEdificio = {};
+
+    const INQUILINOS_PREDEFINIDOS = [
+        {nombre:"María Fernández", ci:"12345678", whatsapp:"59171234567"},
+        {nombre:"Carlos López", ci:"23456789", whatsapp:"59172345678"},
+        {nombre:"Ana Gómez", ci:"34567890", whatsapp:"59173456789"},
+        {nombre:"Luis Rodríguez", ci:"45678901", whatsapp:"59174567890"},
+        {nombre:"Elena Martínez", ci:"56789012", whatsapp:"59175678901"},
+        {nombre:"Jorge Sánchez", ci:"67890123", whatsapp:"59176789012"},
+        {nombre:"Laura Díaz", ci:"78901234", whatsapp:"59177890123"},
+        {nombre:"Pedro Ramírez", ci:"89012345", whatsapp:"59178901234"},
+        {nombre:"Sofía Torres", ci:"90123456", whatsapp:"59179012345"},
+        {nombre:"Miguel Castro", ci:"01234567", whatsapp:"59170123456"}
+    ];
+
+    function initDatosCompletos() {
+        for(let i=1;i<=10;i++){
+            const inq = INQUILINOS_PREDEFINIDOS[i-1];
+            datosEdificio[i] = {
+                piso: i,
+                inquilino: { nombre: inq.nombre, ci: inq.ci, whatsapp: inq.whatsapp },
+                estado: 'deuda',
+                servicios: {
+                    alquiler: { estado: 'pendiente', monto: COSTOS_BASE.alquiler, fechaPago: null },
+                    mantenimiento: { estado: 'pendiente', monto: COSTOS_BASE.mantenimiento, fechaPago: null },
+                    seguridad: { estado: 'pendiente', monto: COSTOS_BASE.seguridad, fechaPago: null },
+                    agua: { estado: 'pendiente', monto: COSTOS_BASE.agua, fechaPago: null },
+                    luz: { estado: 'pendiente', monto: COSTOS_BASE.luz, fechaPago: null, ultimaActualizacion: null },
+                    gas: { estado: 'pendiente', monto: COSTOS_BASE.gas, fechaPago: null }
+                },
+                totalMes: 0,
+                comprobantes: [],
+                fechaUltimoCobro: null
+            };
+        }
+        verificarYActualizarLuz();
+        actualizarEstadosGenerales();
+    }
+
+    async function cargarDatos() {
+        try {
+            const url = `${CONFIG.APPS_SCRIPT_URL}?action=getData`;
+            const response = await fetch(url);
+            const data = await response.json();
+            if(data.success && Object.keys(data.data).length>0){
+                datosEdificio = data.data;
+            } else {
+                initDatosCompletos();
+            }
+        } catch(e) {
+            initDatosCompletos();
+        }
+        renderizarEdificio();
+        actualizarStats();
+        guardarEnSheets();
+    }
+
+    function verificarYActualizarLuz(){
+        const hoy = new Date();
+        if(hoy.getDate()===15){
+            for(let i=1;i<=10;i++){
+                if(datosEdificio[i]){
+                    datosEdificio[i].servicios.luz.estado = 'pendiente';
+                    datosEdificio[i].servicios.luz.ultimaActualizacion = hoy.toISOString();
+                }
+            }
+        }
+    }
+
+    function actualizarEstadosGenerales(){
+        for(let i=1;i<=10;i++){
+            const p = datosEdificio[i];
+            if(!p) continue;
+            let todosPagados = true;
+            let algunPendiente = false;
+            for(const serv of Object.values(p.servicios)){
+                if(serv.estado !== 'pagado'){
+                    todosPagados = false;
+                    if(serv.estado === 'pendiente') algunPendiente = true;
+                }
+            }
+            if(todosPagados){
+                p.estado = 'pagado';
+                p.fechaUltimoCobro = new Date().toISOString();
+            } else {
+                p.estado = algunPendiente ? 'deuda' : 'mora';
+                verificarMora(p);
+            }
+        }
+    }
+
+    function verificarMora(piso){
+        const hoy = new Date();
+        const fechaCorte = new Date(hoy.getFullYear(), hoy.getMonth(), 20);
+        if(hoy > fechaCorte && piso.estado !== 'pagado'){
+            piso.estado = 'mora';
+        }
+    }
+
+    function calcularTotalPiso(piso){
+        let total=0;
+        for(const serv of Object.values(piso.servicios)){
+            if(serv.estado !== 'pagado') total += serv.monto;
+        }
+        piso.totalMes = total;
+        return total;
+    }
+
+    function getEstadoTexto(estado){
+        const map={pagado:"✅ PAGADO", deuda:"⚠️ EN DEUDA", mora:"🔴 EN MORA", no_alquilado:"🏚️ NO ALQUILADO", mantenimiento:"🔧 MANTENIMIENTO"};
+        return map[estado] || "DESCONOCIDO";
+    }
+
+    function getEstadoClass(estado){
+        const map={pagado:"estado-pagado", deuda:"estado-deuda", mora:"estado-mora", no_alquilado:"estado-no-alquilado", mantenimiento:"estado-mantenimiento"};
+        return map[estado] || "";
+    }
+
+    function renderServicio(servicio, piso, label){
+        const s = piso.servicios[servicio];
+        const estados = ['pendiente','pagado','exigible'];
+        const estadoTexto = {pendiente:"⏳ Pendiente", pagado:"✅ Pagado", exigible:"⚠️ Exigible"};
+        return `
+            <div class="servicio-item">
+                <div class="servicio-label">
+                    <span>${label}</span>
+                    <select class="servicio-select" data-servicio="${servicio}" data-piso="${piso.piso}" onchange="cambiarEstadoServicio(this,${piso.piso},'${servicio}')">
+                        ${estados.map(e=>`<option value="${e}" ${s.estado===e?'selected':''}>${estadoTexto[e]}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="servicio-valor">
+                    <span>Bs.</span>
+                    <input type="number" class="costo-input" id="costo-${piso.piso}-${servicio}" value="${s.monto}" step="10" onchange="actualizarMontoServicio(${piso.piso},'${servicio}',this.value)">
+                </div>
+                ${s.fechaPago ? `<div style="font-size:10px;color:#888;">Pagado: ${new Date(s.fechaPago).toLocaleDateString()}</div>` : ''}
+            </div>
+        `;
+    }
+
+    function renderizarEdificio(){
+        const grid = document.getElementById('pisos-grid');
+        grid.innerHTML = '';
+        for(let i=1;i<=10;i++){
+            const piso = datosEdificio[i];
+            if(!piso) continue;
+            const total = calcularTotalPiso(piso);
+            const estadoTexto = getEstadoTexto(piso.estado);
+            const estadoClass = getEstadoClass(piso.estado);
+            const card = document.createElement('div');
+            card.className = 'piso-card';
+            card.innerHTML = `
+                <div class="piso-header" onclick="togglePiso(${i})">
+                    <span class="piso-numero">🏢 Piso ${i}</span>
+                    <span class="piso-estado ${estadoClass}">${estadoTexto}</span>
+                </div>
+                <div class="piso-body" id="piso-body-${i}">
+                    <div style="margin-bottom:15px;">
+                        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+                            <strong>👤 Inquilino:</strong>
+                            <span>${piso.inquilino.nombre}</span>
+                            <button class="btn btn-secondary" onclick="editarInquilino(${i})" style="padding:4px 8px;">✏️ Editar</button>
+                        </div>
+                        <div style="font-size:12px;color:#666;">📱 WhatsApp: ${piso.inquilino.whatsapp}</div>
+                        <div style="font-size:12px;color:#666;">🆔 CI: ${piso.inquilino.ci}</div>
+                    </div>
+                    <div class="servicios-grid">
+                        ${renderServicio('alquiler',piso,'🏠 Alquiler')}
+                        ${renderServicio('mantenimiento',piso,'🔧 Mantenimiento')}
+                        ${renderServicio('seguridad',piso,'🛡️ Seguridad')}
+                        ${renderServicio('agua',piso,'💧 Agua')}
+                        ${renderServicio('luz',piso,'⚡ Luz')}
+                        ${renderServicio('gas',piso,'🔥 Gas')}
+                    </div>
+                    <div class="total-piso">
+                        <span>💰 TOTAL DEL MES</span>
+                        <span style="font-size:20px;">Bs. ${total.toFixed(2)}</span>
+                    </div>
+                    <div class="acciones-piso">
+                        <button class="btn btn-primary" onclick="actualizarServicios(${i})">💾 Guardar Cambios</button>
+                        ${piso.estado === 'deuda' || piso.estado === 'mora' ? `<button class="btn btn-warning" onclick="subirComprobante(${i})">📎 Subir Comprobante</button>` : ''}
+                        <button class="btn btn-whatsapp" onclick="enviarFactura(${i})">📱 Enviar Factura</button>
+                        <button class="btn btn-danger" onclick="marcarCobro(${i})">✅ Marcar Cobrado</button>
+                    </div>
+                    <div class="fecha-info">
+                        ${piso.fechaUltimoCobro ? `📅 Último cobro: ${new Date(piso.fechaUltimoCobro).toLocaleDateString()}` : 'Sin cobros registrados'}
+                    </div>
+                    ${piso.comprobantes && piso.comprobantes.length ? `<div class="comprobante-link">📎 Comprobantes: ${piso.comprobantes.map(c=>`<a href="${c.url}" target="_blank">${c.fecha}</a>`).join(', ')}</div>` : ''}
+                </div>
+            `;
+            grid.appendChild(card);
+        }
+    }
+
+    function togglePiso(piso){
+        document.getElementById(`piso-body-${piso}`).classList.toggle('open');
+    }
+
+    function cambiarEstadoServicio(select, piso, servicio){
+        datosEdificio[piso].servicios[servicio].estado = select.value;
+        if(select.value === 'pagado') datosEdificio[piso].servicios[servicio].fechaPago = new Date().toISOString();
+        actualizarEstadosGenerales();
+        renderizarEdificio();
+        actualizarStats();
+        guardarEnSheets();
+    }
+
+    function actualizarMontoServicio(piso, servicio, monto){
+        datosEdificio[piso].servicios[servicio].monto = parseFloat(monto) || 0;
+        renderizarEdificio();
+        actualizarStats();
+        guardarEnSheets();
+    }
+
+    async function actualizarServicios(piso){
+        calcularTotalPiso(datosEdificio[piso]);
+        await guardarEnSheets();
+        alert(`✅ Cambios guardados. Total pendiente: Bs. ${datosEdificio[piso].totalMes.toFixed(2)}`);
+    }
+
+    function editarInquilino(piso){
+        const inq = datosEdificio[piso].inquilino;
+        const modal = document.getElementById('modal-inquilino');
+        const modalBody = document.getElementById('modal-body');
+        modalBody.innerHTML = `
+            <div class="form-group"><label>Nombre Completo</label><input type="text" id="edit-nombre" value="${inq.nombre}"></div>
+            <div class="form-group"><label>Cédula</label><input type="text" id="edit-ci" value="${inq.ci}"></div>
+            <div class="form-group"><label>WhatsApp</label><input type="tel" id="edit-whatsapp" value="${inq.whatsapp}"></div>
+            <div class="form-group"><label>Estado Piso</label>
+                <select id="edit-estado">
+                    <option value="pagado" ${datosEdificio[piso].estado==='pagado'?'selected':''}>✅ Pagado</option>
+                    <option value="deuda" ${datosEdificio[piso].estado==='deuda'?'selected':''}>⚠️ Deuda</option>
+                    <option value="mora" ${datosEdificio[piso].estado==='mora'?'selected':''}>🔴 Mora</option>
+                    <option value="no_alquilado" ${datosEdificio[piso].estado==='no_alquilado'?'selected':''}>🏚️ No Alquilado</option>
+                    <option value="mantenimiento" ${datosEdificio[piso].estado==='mantenimiento'?'selected':''}>🔧 Mantenimiento</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="guardarInquilino(${piso})" style="width:100%;">💾 Guardar</button>
+        `;
+        modal.style.display = 'flex';
+    }
+
+    function guardarInquilino(piso){
+        datosEdificio[piso].inquilino = {
+            nombre: document.getElementById('edit-nombre').value,
+            ci: document.getElementById('edit-ci').value,
+            whatsapp: document.getElementById('edit-whatsapp').value
+        };
+        datosEdificio[piso].estado = document.getElementById('edit-estado').value;
+        cerrarModal();
+        renderizarEdificio();
+        actualizarStats();
+        guardarEnSheets();
+    }
+
+    function cerrarModal(){ document.getElementById('modal-inquilino').style.display = 'none'; }
+    function cerrarModalComprobante(){ document.getElementById('modal-comprobante').style.display = 'none'; }
+
+    function subirComprobante(piso){
+        const modal = document.getElementById('modal-comprobante');
+        const modalBody = document.getElementById('modal-comprobante-body');
+        modalBody.innerHTML = `
+            <div class="form-group"><label>📎 Comprobante (imagen/PDF)</label><input type="file" id="comprobante-file" accept="image/*,application/pdf"></div>
+            <div class="form-group"><label>📝 Descripción</label><input type="text" id="comprobante-desc" placeholder="Ej: Pago luz y agua"></div>
+            <button class="btn btn-primary" onclick="uploadComprobante(${piso})" style="width:100%;">📤 Subir</button>
+        `;
+        modal.style.display = 'flex';
+    }
+
+    async function uploadComprobante(piso){
+        const fileInput = document.getElementById('comprobante-file');
+        const desc = document.getElementById('comprobante-desc').value;
+        if(!fileInput.files || !fileInput.files[0]){ alert('Selecciona un archivo'); return; }
+        const file = fileInput.files[0];
+        const reader = new FileReader();
+        reader.onloadend = async function(){
+            const base64 = reader.result.split(',')[1];
+            const comprobante = {
+                piso: piso,
+                nombre: datosEdificio[piso].inquilino.nombre,
+                fecha: new Date().toISOString(),
+                descripcion: desc,
+                archivo: base64,
+                nombreArchivo: file.name,
+                tipoArchivo: file.type
+            };
+            try{
+                const response = await fetch(`${CONFIG.APPS_SCRIPT_URL}?action=uploadComprobante`, {
+                    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(comprobante)
+                });
+                const result = await response.json();
+                if(result.success){
+                    if(!datosEdificio[piso].comprobantes) datosEdificio[piso].comprobantes = [];
+                    datosEdificio[piso].comprobantes.push({ url: result.url, fecha: new Date().toLocaleDateString(), descripcion: desc });
+                    alert('✅ Comprobante subido. Se revisará el pago.');
+                    cerrarModalComprobante();
+                    await guardarEnSheets();
+                    renderizarEdificio();
+                } else alert('Error: '+result.error);
+            } catch(e){ alert('Error de conexión'); }
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function enviarFactura(piso){
+        const inq = datosEdificio[piso].inquilino;
+        if(!inq.whatsapp){ alert('No hay WhatsApp registrado'); return; }
+        const total = calcularTotalPiso(datosEdificio[piso]);
+        const detalles = [];
+        for(const [key,serv] of Object.entries(datosEdificio[piso].servicios)){
+            if(serv.estado !== 'pagado') detalles.push(`• ${key.toUpperCase()}: Bs. ${serv.monto.toFixed(2)}`);
+        }
+        const mensaje = `🏢 *FACTURA DE SERVICIOS - PISO ${piso}*\n\n👤 *Inquilino:* ${inq.nombre}\n📅 *Fecha:* ${new Date().toLocaleDateString()}\n\n*DETALLE PENDIENTE:*\n${detalles.join('\n')}\n\n💰 *TOTAL A PAGAR:* Bs. ${total.toFixed(2)}\n\n⏰ *Plazo de pago:* 5 días después del 15 de cada mes\n⚠️ *Mora automática después del 20.*\n📎 Envía tu comprobante respondiendo este mensaje.`;
+        window.open(`https://wa.me/${inq.whatsapp}?text=${encodeURIComponent(mensaje)}`,'_blank');
+        guardarEnSheets();
+    }
+
+    function marcarCobro(piso){
+        if(confirm('¿Marcar todos los servicios como PAGADOS?')){
+            for(const serv of Object.values(datosEdificio[piso].servicios)){
+                serv.estado = 'pagado';
+                serv.fechaPago = new Date().toISOString();
+            }
+            datosEdificio[piso].estado = 'pagado';
+            datosEdificio[piso].fechaUltimoCobro = new Date().toISOString();
+            renderizarEdificio();
+            actualizarStats();
+            guardarEnSheets();
+            alert('✅ Cobro registrado');
+        }
+    }
+
+    function actualizarStats(){
+        let pagado=0,deuda=0,mora=0,noAlq=0,totalRec=0;
+        for(let i=1;i<=10;i++){
+            const p = datosEdificio[i];
+            if(!p) continue;
+            if(p.estado==='pagado') pagado++;
+            else if(p.estado==='deuda') deuda++;
+            else if(p.estado==='mora') mora++;
+            else if(p.estado==='no_alquilado') noAlq++;
+            for(const serv of Object.values(p.servicios)){
+                if(serv.estado === 'pagado') totalRec += serv.monto;
+            }
+        }
+        document.getElementById('stats-bar').innerHTML = `
+            <div class="stat-card">✅ Pagados: ${pagado}</div>
+            <div class="stat-card">⚠️ Deuda: ${deuda}</div>
+            <div class="stat-card">🔴 Mora: ${mora}</div>
+            <div class="stat-card">🏚️ No Alquilados: ${noAlq}</div>
+            <div class="stat-card">💰 Recaudado: Bs. ${totalRec.toFixed(2)}</div>
+        `;
+    }
+
+    async function guardarEnSheets(){
+        try{
+            const dataToSave = [];
+            for(let i=1;i<=10;i++){
+                const p = datosEdificio[i];
+                if(!p) continue;
+                dataToSave.push({
+                    piso:i, inquilino_nombre:p.inquilino.nombre, inquilino_ci:p.inquilino.ci, inquilino_whatsapp:p.inquilino.whatsapp,
+                    estado:p.estado,
+                    alquiler_estado:p.servicios.alquiler.estado, alquiler_monto:p.servicios.alquiler.monto,
+                    mantenimiento_estado:p.servicios.mantenimiento.estado, mantenimiento_monto:p.servicios.mantenimiento.monto,
+                    seguridad_estado:p.servicios.seguridad.estado, seguridad_monto:p.servicios.seguridad.monto,
+                    agua_estado:p.servicios.agua.estado, agua_monto:p.servicios.agua.monto,
+                    luz_estado:p.servicios.luz.estado, luz_monto:p.servicios.luz.monto,
+                    gas_estado:p.servicios.gas.estado, gas_monto:p.servicios.gas.monto,
+                    total_mes:p.totalMes, fecha_ultimo_cobro:p.fechaUltimoCobro, comprobantes:JSON.stringify(p.comprobantes||[])
+                });
+            }
+            await fetch(`${CONFIG.APPS_SCRIPT_URL}?action=saveData`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({data:dataToSave}) });
+        } catch(e){}
+    }
+
+    function actualizacionAutomaticaLuz(){
+        setInterval(()=>{
+            const hoy = new Date();
+            if(hoy.getDate()===15){
+                for(let i=1;i<=10;i++){
+                    if(datosEdificio[i]) datosEdificio[i].servicios.luz.estado = 'pendiente';
+                }
+                renderizarEdificio();
+                guardarEnSheets();
+            }
+        }, 86400000);
+    }
+
+    cargarDatos();
+    actualizacionAutomaticaLuz();
+    setInterval(()=>guardarEnSheets(), 300000);
+</script>
+</body>
+</html>
